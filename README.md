@@ -1,1 +1,161 @@
 # jfet-analyzer
+
+Lab 05 — Individual JFET Project (ENG29 2121)
+เครื่องมือ Python ขนาดเล็กสำหรับวิเคราะห์ **N-channel JFET แบบ DC**:
+
+1. **Transfer Characteristic** — `ID` (mA) เทียบ `VGS` (V) ตามสมการ Shockley
+2. **Self-Bias Q-point** — แก้สมการไบอัสด้วย bisection แล้วรายงาน
+   `IDQ`, `VGSQ`, `VDSQ` พร้อมตรวจ Operating Region
+
+ทุกผลลัพธ์มีหน่วยกำกับ และโปรแกรมจะ **เตือน/ปฏิเสธ** เมื่อคำตอบอยู่นอก
+ขอบเขตของแบบจำลอง แทนที่จะคืนตัวเลขที่ดูถูกต้องแต่ใช้ไม่ได้
+
+---
+
+## Scope
+
+- N-channel JFET หนึ่งตัว, โมเดล DC แบบ Shockley (อุดมคติ)
+- หน่วยที่ใช้ทั้งโปรแกรม: **mA, kΩ, V** (ดังนั้น `V = I[mA] × R[kΩ]`)
+- ไม่รวม: AC analysis, MOSFET, P-channel, SPICE, Web UI/GUI
+
+## Requirements
+
+- Python 3.10 ขึ้นไป (ทดสอบด้วย 3.12.7)
+- `matplotlib` สำหรับกราฟ (ถ้าไม่มี โปรแกรมจะ fallback เป็นกราฟ ASCII)
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+## วิธีรัน
+
+### 1) Transfer Curve + กราฟ
+
+```bash
+python -m src.main transfer --idss 8 --vp -4 --plot outputs/transfer_curve.png
+```
+
+ตัวอย่างผลลัพธ์:
+
+```text
+N-channel JFET transfer curve | IDSS = 8 mA, VP = -4 V
+   VGS [V]    ID [mA]  region
+    -4.000     0.0000  cutoff
+    -3.600     0.0800  saturation
+    ...
+     0.000     8.0000  saturation
+Plot saved to outputs\transfer_curve.png
+```
+
+ตัวเลือกเพิ่มเติม: `--points 201` (จำนวนจุด), `--csv outputs/curve.csv`
+(บันทึกข้อมูลดิบ)
+
+### 2) Self-Bias Q-point (เคสปกติ)
+
+```bash
+python -m src.main qpoint --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4
+```
+
+```text
+N-channel JFET self-bias Q-point (mV, kOhm, V units)
+  VDD = 15 V, RD = 2 kOhm, RS = 1 kOhm
+  IDSS = 8 mA, VP = -4 V
+  IDQ  = 2.0000 mA
+  VGSQ = -2.0000 V
+  VDSQ = 9.0000 V
+  VD   = 11.0000 V, VS = 2.0000 V
+  Check VDS >= VGS - VP : 9.0000 >= 2.0000 V [PASS]
+  STATUS : SATURATION (saturation)
+```
+
+### 3) เคสที่โมเดลใช้ไม่ได้ (ต้องมี Warning)
+
+```bash
+python -m src.main qpoint --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4
+```
+
+```text
+  ...
+  VDSQ = 0.0000 V
+  Check VDS >= VGS - VP : 0.0000 >= 2.0000 V [FAIL]
+  STATUS : WARNING (invalid (VDS <= 0))
+  MESSAGE: VDS <= 0 V: the transistor is not biased in saturation.
+           Shockley saturation model not applicable.
+```
+
+Exit code = `2` เมื่อผลไม่ผ่านการตรวจ (ใช้ต่อในสคริปต์/CI ได้)
+
+### 4) รันชุดตรวจ J1–J6
+
+```bash
+python -m src.main validate
+```
+
+```text
+Case   Condition                    Result  Observed
+J1     VGS = 0 V                    PASS    ID = 8.0000 mA (expected 8.0000 mA)
+J2     VGS = VP = -4 V              PASS    ID = 0.0000 mA, region = cutoff
+J3     VGS = -2 V                  PASS    ID = 2.0000 mA (expected 2.0000 mA)
+J4     VDD = 15 V, RD = 2k, RS = 1k PASS   IDQ = 2.0000 mA, ...
+J5     VDD = 6 V (same RD, RS)      PASS    VDSQ = 0.0000 V, STATUS = WARNING
+J6     VP >= 0 and VGS > 0          PASS    VP >= 0: rejected; VGS > 0: rejected
+
+6/6 cases PASS
+```
+
+## โครงสร้างโปรเจกต์
+
+```text
+jfet-analyzer/
+├── README.md
+├── requirements.txt
+├── src/
+│   ├── __init__.py
+│   ├── jfet_model.py    # Shockley transfer current + curve samples
+│   ├── self_bias.py     # bisection Q-point + operating-region check
+│   └── main.py          # CLI: transfer / qpoint / validate
+├── docs/
+│   ├── ideas.md         # student brainstorm + AI review
+│   ├── design.md        # requirements, contract, architecture
+│   └── validation.md    # hand calculations + J1–J6 results
+└── outputs/
+    └── transfer_curve.png
+```
+
+## สมการที่ใช้
+
+```
+Transfer (VP <= VGS <= 0):   ID = IDSS · (1 − VGS/VP)²
+Cutoff (VGS <= VP):          ID ≈ 0
+
+Self-bias:  VG ≈ 0, VS = ID·RS, VGS = −ID·RS
+            VD = VDD − ID·RD, VDS = VDD − ID·(RD + RS)
+
+Physical root:  VP <= VGS <= 0
+Saturation:     VDS >= VGS − VP
+```
+
+`VP` เป็นค่าลบ (`VP = VGS(off) < 0`) ตามที่ใบงานกำหนด
+
+## โมดูลและหน้าที่
+
+| ไฟล์ | ฟังก์ชัน | รับ | คืน |
+|---|---|---|---|
+| `src/jfet_model.py` | `JfetParams.validate()` | `IDSS`, `VP` | raise `ModelError` ถ้าผิดช่วง |
+| | `transfer_current()` | `VGS`, `JfetParams` | `{vgs_v, id_ma, region, note}` |
+| | `transfer_curve()` | `JfetParams`, จำนวนจุด | list ของจุดบนเส้นโค้ง |
+| `src/self_bias.py` | `solve_qpoint()` | `BiasParams` | Q-point + `status` + `message` |
+| `src/main.py` | `cmd_*()` | CLI arguments | ข้อความ/stdout/ไฟล์ |
+
+## ข้อจำกัดของแบบจำลอง
+
+- เป็นโมเดล DC อุดมคติสำหรับการสอน ไม่ใช่การรับรองอุปกรณ์จริง
+- ใช้ Shockley ได้เฉพาะบริเวณ Saturation; ถ้า `VDS < VGS − VP`
+  โปรแกรมจะรายงาน Warning และไม่ถือว่าค่านั้นเป็น Q-point ที่เชื่อถือได้
+- ไม่รวม Early effect, ความคลาดเคลื่อนของอุปกรณ์, อุณหภูมิ และ AC behavior
+
+## เอกสารประกอบ
+
+- [`docs/ideas.md`](docs/ideas.md) — แนวคิดก่อนใช้ AI และผลการ review
+- [`docs/design.md`](docs/design.md) — Requirements, Data Contract, Architecture
+- [`docs/validation.md`](docs/validation.md) — การคำนวณมือและผลทดสอบ J1–J6
