@@ -130,4 +130,10 @@ VDSQ = 6 − 2×(2 + 1) = 0 V
 | ไฟล์ | มาจากคำสั่ง |
 |---|---|
 | `outputs/transfer_curve.png` | `python -m src.main transfer --idss 8 --vp -4 --plot outputs/transfer_curve.png` |
+| `outputs/qpoint.png` | `python -m src.main qpoint --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint.png` |
+| `outputs/qpoint_warning.png` | `python -m src.main qpoint --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint_warning.png` |
 | ตาราง J1–J6 | `python -m src.main validate` |
+
+กราฟ Q-point ทั้งสองภาพแสดงเส้น Transfer, เส้นไบอัส `VGS = −ID·RS` และจุด Q
+พร้อมกล่อง `IDQ/VGSQ/VDSQ/VGS−VP/STATUS` — ใช้ยืนยันว่าคำตอบ J4 คือจุดตัดจริง
+และเคส J5 ถูกทำเครื่องหมายเป็น WARNING ไม่ใช่ Q-point ที่เชื่อถือได้

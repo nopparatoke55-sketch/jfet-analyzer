@@ -117,6 +117,78 @@ def _ascii_plot(samples: list[dict], width: int = 56, height: int = 18) -> None:
     print(f"          VP={samples[0]['vgs_v']:g}V" + " " * 20 + "VGS [V]  0V")
 
 
+def _plot_qpoint(bias: BiasParams, result: dict, path_str: str) -> bool:
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print("matplotlib is not installed: python -m pip install matplotlib")
+        return False
+
+    jfet = bias.jfet
+    samples = transfer_curve(jfet, points=201)
+    vgs = [sample["vgs_v"] for sample in samples]
+    id_ma = [sample["id_ma"] for sample in samples]
+
+    figure, axes = plt.subplots(figsize=(7.6, 4.9), dpi=140)
+    axes.plot(vgs, id_ma, color="#07766e", linewidth=2.4,
+              label="Transfer curve  I_D(V_GS)")
+
+    load_vgs = [0.0, jfet.vp_v]
+    load_id = [0.0, abs(jfet.vp_v) / bias.rs_kohm]
+    axes.plot(load_vgs, load_id, color="#a65a2c", linewidth=2,
+              linestyle="--", label=f"Self-bias line  V_GS = -I_D*R_S")
+
+    if result["idq_ma"] is not None:
+        valid = result["status"] == "SATURATION"
+        color = "#a65a2c" if valid else "#c0392b"
+        axes.scatter([result["vgsq_v"]], [result["idq_ma"]],
+                     s=70, color=color, edgecolor="white", zorder=6)
+        axes.annotate(
+            f"Q ({result['vgsq_v']:.2f} V, {result['idq_ma']:.2f} mA)",
+            (result["vgsq_v"], result["idq_ma"]),
+            xytext=(0.34, 0.44), textcoords="axes fraction",
+            fontsize=10, color=color, fontweight="bold",
+            arrowprops=dict(arrowstyle="-", color=color, linewidth=1.2),
+        )
+        box = (f"IDQ  = {result['idq_ma']:.3f} mA\n"
+               f"VGSQ = {result['vgsq_v']:.3f} V\n"
+               f"VDSQ = {result['vdsq_v']:.3f} V\n"
+               f"VGS-VP = {result['vds_min_v']:.3f} V\n"
+               f"STATUS: {result['status']}")
+        axes.text(
+            0.02, 0.97, box, transform=axes.transAxes, va="top", ha="left",
+            fontsize=8.8, family="monospace",
+            bbox=dict(boxstyle="round,pad=0.45",
+                      facecolor="#fff4ea" if valid else "#fdecea",
+                      edgecolor=color, linewidth=1),
+        )
+
+    axes.set_title(
+        f"Self-bias Q-point  (VDD = {bias.vdd_v:g} V, "
+        f"RD = {bias.rd_kohm:g} kOhm, RS = {bias.rs_kohm:g} kOhm, "
+        f"IDSS = {jfet.idss_ma:g} mA, VP = {jfet.vp_v:g} V)"
+    )
+    axes.set_xlabel("V_GS [V]")
+    axes.set_ylabel("I_D [mA]")
+    axes.grid(True, linestyle=":", linewidth=0.7)
+    axes.axhline(0, color="#395f75", linewidth=1)
+    axes.axvline(0, color="#395f75", linewidth=1)
+    axes.set_xlim(jfet.vp_v - 0.3, 0.3)
+    axes.set_ylim(-0.3, max(jfet.idss_ma, abs(jfet.vp_v) / bias.rs_kohm) * 1.12)
+    axes.legend(loc="upper right", fontsize=9)
+    figure.tight_layout()
+
+    path = Path(path_str)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(path)
+    plt.close(figure)
+    print(f"Plot saved to {path}")
+    return True
+
+
 def cmd_qpoint(args: argparse.Namespace) -> int:
     jfet = JfetParams(idss_ma=args.idss, vp_v=args.vp)
     bias = BiasParams(vdd_v=args.vdd, rd_kohm=args.rd, rs_kohm=args.rs, jfet=jfet)
@@ -140,6 +212,8 @@ def cmd_qpoint(args: argparse.Namespace) -> int:
           f"[{'PASS' if result['status'] == 'SATURATION' else 'FAIL'}]")
     print(f"  STATUS : {result['status']} ({result['region']})")
     print(f"  MESSAGE: {result['message']}")
+    if args.plot:
+        _plot_qpoint(bias, result, args.plot)
     return 0 if result["status"] == "SATURATION" else 2
 
 
@@ -243,6 +317,7 @@ def build_parser() -> argparse.ArgumentParser:
     qpoint.add_argument("--rs", type=float, required=True, help="RS in kOhm")
     qpoint.add_argument("--idss", type=float, required=True, help="IDSS in mA")
     qpoint.add_argument("--vp", type=float, required=True, help="VP in V (< 0)")
+    qpoint.add_argument("--plot", help="optional PNG output path for the Q-point plot")
     qpoint.set_defaults(func=cmd_qpoint)
 
     validate = subparsers.add_parser(

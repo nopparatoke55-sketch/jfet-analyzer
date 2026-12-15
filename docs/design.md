@@ -24,6 +24,7 @@ N-channel JFET Analyzer สำหรับ Lab 5 (DC Transfer + Self-Bias)
 | FR-04 | ตรวจ Operating Region ด้วย `VDS >= VGS - VP` และเตือนเมื่อไม่ผ่าน | ผลจาก FR-03 | `status` = `SATURATION` / `WARNING` |
 | FR-05 | ปฏิเสธ Input ที่ผิดแบบจำลองพร้อมข้อความอธิบาย (ไม่คืนค่าตัวเลข) | `VP >= 0`, `IDSS <= 0`, `VGS > 0`, `RS <= 0` | ข้อความ error ทาง stderr + exit code 2 |
 | FR-06 | รันชุดทดสอบ J1–J6 แล้วสรุป PASS/FAIL ได้ในคำสั่งเดียว | ไม่มี | ตารางผล + จำนวนเคสที่ผ่าน |
+| FR-07 | วาดกราฟ Q-point ที่แสดงเส้น Transfer, เส้นไบอัส `VGS = −ID·RS`, จุด Q และกล่องค่า `IDQ/VGSQ/VDSQ/STATUS` | `BiasParams`, ผลจาก FR-03 | ไฟล์ `.png` |
 
 ## 3. Non-functional Requirements
 
@@ -119,6 +120,9 @@ src/main.py         cmd_transfer()               CLI: ตาราง + CSV + �
 3. **แยก Transfer กับ Self-Bias** — ทดสอบทีละส่วนตามลำดับ Step 5 → Step 6
 4. **matplotlib เป็น optional** — ถ้าไม่มีจะพิมพ์กราฟ ASCII เพื่อให้ยังมีหลักฐานการรัน
 5. **ไม่ใช้ dependency อื่น** — ไม่มี SciPy/NumPy/Flask ตาม Scope ของ Lab 5
+6. **กราฟ Q-point มีเส้นไบอัสและจุดตัด** — ใช้เป็นหลักฐานเชิงภาพว่า Q-point
+   คือจุดตัดของ Transfer กับเส้น `VGS = −ID·RS` ไม่ใช่แค่ตัวเลขที่คำนวณได้
+   และใช้สี/กล่อง STATUS ต่างกันเมื่อผลเป็น WARNING
 
 ## 8. Approval
 

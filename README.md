@@ -53,7 +53,7 @@ Plot saved to outputs\transfer_curve.png
 ### 2) Self-Bias Q-point (เคสปกติ)
 
 ```bash
-python -m src.main qpoint --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4
+python -m src.main qpoint --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint.png
 ```
 
 ```text
@@ -66,12 +66,16 @@ N-channel JFET self-bias Q-point (mV, kOhm, V units)
   VD   = 11.0000 V, VS = 2.0000 V
   Check VDS >= VGS - VP : 9.0000 >= 2.0000 V [PASS]
   STATUS : SATURATION (saturation)
+Plot saved to outputs\qpoint.png
 ```
+
+กราฟที่ได้แสดงเส้น Transfer, เส้นไบอัส `VGS = −ID·RS` และจุด Q พร้อมค่า
+`IDQ/VGSQ/VDSQ` ในกล่องข้อความ (ใช้เป็นหลักฐานว่า Q-point คือจุดตัดจริง)
 
 ### 3) เคสที่โมเดลใช้ไม่ได้ (ต้องมี Warning)
 
 ```bash
-python -m src.main qpoint --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4
+python -m src.main qpoint --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint_warning.png
 ```
 
 ```text
@@ -81,6 +85,7 @@ python -m src.main qpoint --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4
   STATUS : WARNING (invalid (VDS <= 0))
   MESSAGE: VDS <= 0 V: the transistor is not biased in saturation.
            Shockley saturation model not applicable.
+Plot saved to outputs\qpoint_warning.png
 ```
 
 Exit code = `2` เมื่อผลไม่ผ่านการตรวจ (ใช้ต่อในสคริปต์/CI ได้)
@@ -119,7 +124,9 @@ jfet-analyzer/
 │   ├── design.md        # requirements, contract, architecture
 │   └── validation.md    # hand calculations + J1–J6 results
 └── outputs/
-    └── transfer_curve.png
+    ├── transfer_curve.png     # Transfer characteristic
+    ├── qpoint.png             # Q-point + self-bias load line
+    └── qpoint_warning.png     # เคส VDD = 6 V ที่ต้องเตือน
 ```
 
 ## สมการที่ใช้
@@ -153,6 +160,27 @@ Saturation:     VDS >= VGS − VP
 - ใช้ Shockley ได้เฉพาะบริเวณ Saturation; ถ้า `VDS < VGS − VP`
   โปรแกรมจะรายงาน Warning และไม่ถือว่าค่านั้นเป็น Q-point ที่เชื่อถือได้
 - ไม่รวม Early effect, ความคลาดเคลื่อนของอุปกรณ์, อุณหภูมิ และ AC behavior
+
+## ทบทวนตัวเองก่อนส่ง (Self-check)
+
+1. **ข้อเสนอใดคิดเองก่อนใช้ AI?** — หน่วย mA/kΩ/V, การใช้ `VP` ค่าลบ,
+   การแยก `Transfer` กับ `Self-Bias`, และการเลือก bisection แทนสูตรกำลังสอง
+   (บันทึกใน `docs/ideas.md` หัวข้อ Before AI และ Decision Log)
+2. **ฟังก์ชันใดรับพารามิเตอร์ JFET และคืนอะไร?** — `transfer_current(vgs, JfetParams)`
+   คืน `{vgs_v, id_ma, region, note}`; `solve_qpoint(BiasParams)` คืน Q-point
+   พร้อม `status`/`message`; `transfer_curve(JfetParams, points)` คืนชุดจุดกราฟ
+3. **ทำไมใช้ Shockley ไม่ได้ทุกสภาวะ?** — สมการนี้ใช้เฉพาะบริเวณ
+   Saturation ที่ `VP <= VGS <= 0` และ `VDS >= VGS - VP`; ถ้า `VGS <= VP`
+   เป็น cutoff, ถ้า `VGS > 0` อยู่นอกโมเดลของ Lab นี้, และถ้า `VDS` ต่ำเกิน
+   อุปกรณ์อยู่ใน ohmic ซึ่งสมการไม่อธิบาย (เคส J5)
+4. **รู้ได้อย่างไรว่าเป็น Physical Root?** — รากต้องอยู่ใน `VP <= VGS <= 0`
+   (J4 มีสองราก 2 mA และ 8 mA; ราก 8 mA ให้ `VGS = -8 V` ซึ่งต่ำกว่า `VP`
+   จึงถูกปฏิเสธ) และต้องผ่าน `VDS >= VGS - VP` → ตรวจด้วยมือใน `docs/validation.md`
+   และเห็นเป็นจุดตัดบนกราฟ `outputs/qpoint.png`
+5. **Acceptance Criteria ตรวจจากหลักฐานใด?** — AC-01…AC-03 จาก `validate`
+   และ `docs/validation.md` หัวข้อ 2; AC-04/AC-05 จากตาราง validation
+   และกราฟ `qpoint.png`/`qpoint_warning.png`; AC-06 จากข้อความ error
+   ที่พิมพ์ออกมาทาง stderr
 
 ## เอกสารประกอบ
 
