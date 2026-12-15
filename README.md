@@ -108,6 +108,23 @@ J6     VP >= 0 and VGS > 0          PASS    VP >= 0: rejected; VGS > 0: rejected
 6/6 cases PASS
 ```
 
+## กราฟผลลัพธ์ (สร้างจากโค้ดจริงใน `outputs/`)
+
+**Transfer Characteristic** — `ID` (mA) เทียบ `VGS` (V) จาก `VP = −4 V` ถึง `0 V`
+พร้อมจุด `IDSS = 8 mA` และ `VP = −4 V`
+
+![Transfer characteristic](outputs/transfer_curve.png)
+
+**Self-Bias Q-point (เคส J4: VDD = 15 V)** — จุดตัดของเส้น Transfer กับเส้นไบอัส
+`VGS = −ID·RS` ให้ `IDQ = 2 mA`, `VGSQ = −2 V`, `VDSQ = 9 V` (STATUS: SATURATION)
+
+![Self-bias Q-point](outputs/qpoint.png)
+
+**เคส J5 (VDD = 6 V)** — ค่า Q-point ยังคำนวณได้ แต่ `VDSQ = 0 V < VGS − VP = 2 V`
+โปรแกรมจึงทำเครื่องหมายเป็น WARNING ไม่ใช่ Q-point ที่เชื่อถือได้
+
+![Self-bias warning case](outputs/qpoint_warning.png)
+
 ## โครงสร้างโปรเจกต์
 
 ```text
