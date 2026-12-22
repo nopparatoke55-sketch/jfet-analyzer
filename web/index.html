@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab 06 — FET Bias &amp; Q-Point Analyzer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="shell">
+    <p class="overline">ENG29 2121 · LAB 06 · COMPUTER PROGRAMMING FOR ELECTRICAL ENGINEERS</p>
+    <h1>FET Bias &amp; Q-Point Analyzer</h1>
+    <p class="sub">JFET · d-MOSFET · e-MOSFET — Fixed Bias · Self-Bias · Voltage-Divider Bias · Drain-to-Gate Feedback Bias</p>
+    <p class="meta">งานเดียวต่อเนื่องจาก Lab 5 · หน่วย V, kΩ, mA และ K ใน mA/V² · DC Ideal Model</p>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="toolbar card">
+    <div class="toolbar-row">
+      <label for="caseSelect">กรณีศึกษา EE01–EE09</label>
+      <select id="caseSelect" aria-label="เลือกกรณีศึกษา"></select>
+      <span id="caseBadges" class="badges"></span>
+      <button id="resetBtn" type="button" class="btn">Reset ค่าเริ่มต้น</button>
+    </div>
+    <p id="caseNote" class="note"></p>
+  </section>
+
+  <div class="layout">
+    <section class="card params-card">
+      <h2>วงจรและพารามิเตอร์</h2>
+      <div id="schematic" class="schematic" aria-label="วงจรไบอัส FET"></div>
+      <form id="paramForm" class="param-grid" autocomplete="off"></form>
+      <p class="hint">แก้ค่าแล้วระบบคำนวณ Q-point และกราฟใหม่ทันที · สูตรคำนวณ: I<sub>D</sub> mA × R kΩ = V</p>
+    </section>
+
+    <section class="card result-card">
+      <h2>ผลการวิเคราะห์ <span id="statusBadge" class="status">—</span></h2>
+      <div id="errorBox" class="error-box" hidden></div>
+      <div id="qGrid" class="q-grid"></div>
+      <div class="steps" id="stepsBox">
+        <h3>สมการและการแทนค่า</h3>
+        <ol id="stepsList"></ol>
+      </div>
+      <p id="resultMessage" class="result-message"></p>
+    </section>
+  </div>
+
+  <div class="charts">
+    <section class="card chart-card">
+      <h2>Transfer Characteristic × Bias Line</h2>
+      <div id="transferLegend" class="legend"></div>
+      <div id="transferChart" class="chart"></div>
+    </section>
+    <section class="card chart-card">
+      <h2>DC Drain Load Line</h2>
+      <div id="loadLegend" class="legend"></div>
+      <div id="loadChart" class="chart"></div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <p>Lab 06 · FET Bias &amp; Q-Point Analyzer — Student-designed Web UI ต่อยอดจาก Lab 5
+      (JFET self-bias solver). ผลลัพธ์ทั้งหมดคำนวณจาก Input ปัจจุบันผ่าน <code>/api/analyze</code>
+      และตรวจ Operating Region ก่อนรายงานว่าเป็น Q-point ที่ใช้ได้</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

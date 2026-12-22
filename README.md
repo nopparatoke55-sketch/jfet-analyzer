@@ -1,129 +1,171 @@
 # jfet-analyzer
 
-Lab 05 — Individual JFET Project (ENG29 2121)
-เครื่องมือ Python ขนาดเล็กสำหรับวิเคราะห์ **N-channel JFET แบบ DC**:
+**ENG29 2121 — Lab 06 · FET Bias & Q-Point Analyzer (ต่อยอดจาก Lab 05)**
+Web UI + ตัวแก้สมการ DC Q-point สำหรับ **N-channel JFET, d-MOSFET และ e-MOSFET**
+ครอบคลุม **EE01–EE09** และวิธีไบอัสทั้ง 4 แบบ (Fixed, Self, Voltage-Divider,
+Drain-to-Gate Feedback) พร้อมกราฟ Transfer × Bias Line, DC Drain Load Line,
+Node Voltages, สมการแบบแทนค่า และการตรวจ Operating Region / คำเตือน
 
-1. **Transfer Characteristic** — `ID` (mA) เทียบ `VGS` (V) ตามสมการ Shockley
-2. **Self-Bias Q-point** — แก้สมการไบอัสด้วย bisection แล้วรายงาน
-   `IDQ`, `VGSQ`, `VDSQ` พร้อมตรวจ Operating Region
-
-ทุกผลลัพธ์มีหน่วยกำกับ และโปรแกรมจะ **เตือน/ปฏิเสธ** เมื่อคำตอบอยู่นอก
-ขอบเขตของแบบจำลอง แทนที่จะคืนตัวเลขที่ดูถูกต้องแต่ใช้ไม่ได้
+- ทุกหน่วยเป็น **V, kΩ, mA** และ **K ใน mA/V²** (`V = I[mA] × R[kΩ]`)
+- ผลตัวเลข กราฟ และสถานะทุกชิ้นคำนวณจาก Input ปัจจุบันชุดเดียวกัน
+- โปรแกรม **ไม่รายงานเป็น Q-point ที่ใช้ได้** เมื่ออยู่ผิด Region หรือผิดขอบเขตโมเดล
+  (Cutoff / WARNING / INPUT_INVALID) และไม่แสดงค่าค้างจาก Input ก่อนหน้า
+- Web UI ใช้ Python standard library (`http.server`) + vanilla HTML/CSS/JS/SVG
+  ไม่ต้องติดตั้ง Flask/Node/Playwright
 
 ---
 
-## Scope
+## เริ่มใช้งาน Web UI (Lab 06)
 
-- N-channel JFET หนึ่งตัว, โมเดล DC แบบ Shockley (อุดมคติ)
-- หน่วยที่ใช้ทั้งโปรแกรม: **mA, kΩ, V** (ดังนั้น `V = I[mA] × R[kΩ]`)
-- ไม่รวม: AC analysis, MOSFET, P-channel, SPICE, Web UI/GUI
-
-## Requirements
-
-- Python 3.10 ขึ้นไป (ทดสอบด้วย 3.12.7)
-- `matplotlib` สำหรับกราฟ (ถ้าไม่มี โปรแกรมจะ fallback เป็นกราฟ ASCII)
+ต้องมี Python 3.10 ขึ้นไป (ทดสอบด้วย 3.12.7) — ไม่ต้องติดตั้ง dependency สำหรับ Web UI
 
 ```bash
-python -m pip install -r requirements.txt
+python -m src.server --port 8000
 ```
 
-## วิธีรัน
+เปิดเบราว์เซอร์อัตโนมัติที่ `http://127.0.0.1:8000/` (ถ้าไม่ต้องการให้เปิดเอง ใช้
+`--no-browser`; ถ้า port ไม่ว่างเปลี่ยนเป็น `--port 8080`)
 
-### 1) Transfer Curve + กราฟ
+วิธีใช้:
+
+1. เลือกกรณีศึกษา **EE01–EE09** จาก dropdown (จัดกลุ่มตามชนิด FET: JFET / d-MOSFET /
+   e-MOSFET) — การเลือกกรณีคือการเลือกชนิด FET + วงจรไบอัส
+2. แก้ค่าพารามิเตอร์ในช่อง Input (`VDD`, `RD`, `RS`, `R1`, `R2`, `VG`, `IDSS`, `VP`,
+   `VT`, `K` ตามวงจร) ระบบจะเรียก `POST /api/analyze` และอัปเดต Q-point, Node Voltages,
+   สมการ, Schematic, กราฟทั้งสอง และสถานะให้ทันที
+3. ดู **Operating Status** (`SATURATION`, `CUTOFF`, `WARNING`, `INPUT_INVALID`)
+   และข้อความอธิบายเหตุผล; กด **Reset ค่าเริ่มต้น** เพื่อกลับค่าอ้างอิงของกรณีนั้น
+4. Deep-link สำหรับสาธิต/ตรวจซ้ำ (ใช้ได้เช่นเดียวกับการแก้ค่าใน UI):
+   - `http://127.0.0.1:8000/?case=EE09` — e-MOSFET Drain Feedback
+   - `http://127.0.0.1:8000/?case=EE02&rs=1.5` — เปลี่ยน `RS`
+   - `http://127.0.0.1:8000/?case=EE07&vg=1` — ลด `VG` ต่ำกว่า `VT` → Cutoff
+   - `http://127.0.0.1:8000/?case=EE02&vdd=6` — ลด `VDD` → Warning (VDS ≤ 0)
+   - `http://127.0.0.1:8000/?case=EE01&vg=1` — JFET `VGS > 0` → Warning (model limit)
+   - `http://127.0.0.1:8000/?case=EE01&vp=2` — `VP ≥ 0` → Input Invalid
+
+### JSON API (ใช้โดย Web UI)
+
+| Method | Path | หน้าที่ |
+|---|---|---|
+| GET | `/api/cases` | metadata ของ EE01–EE09 (device, bias, fields, units, defaults) |
+| POST | `/api/analyze` | รับ `{ "case_id": "EE02", "params": {...} }` หรือ `{ "device": "...", "bias": "...", "params": {...} }` แล้วคืน Q-point, node voltages, steps, status, graph data |
+| GET | `/api/health` | `{"ok": true}` |
+
+---
+
+## ผลลัพธ์ EE01–EE09 (ค่าเริ่มต้นตามใบงาน / ค่าที่เลือกเอง)
+
+รันตรวจซ้ำได้ด้วย:
 
 ```bash
-python -m src.main transfer --idss 8 --vp -4 --plot outputs/transfer_curve.png
+python -m src.validate_lab06
 ```
 
-ตัวอย่างผลลัพธ์:
+ผลจริง (2026-12-22, `ALL CHECKS PASSED`):
 
-```text
-N-channel JFET transfer curve | IDSS = 8 mA, VP = -4 V
-   VGS [V]    ID [mA]  region
-    -4.000     0.0000  cutoff
-    -3.600     0.0800  saturation
-    ...
-     0.000     8.0000  saturation
-Plot saved to outputs\transfer_curve.png
+| Case | Device | Bias | IDQ [mA] | VGSQ [V] | VDSQ [V] | VG / VS / VD [V] | Status |
+|---|---|---|---:|---:|---:|---|---|
+| EE01 | JFET | Fixed | 2.0000 | −2.0000 | 11.0000 | −2.000 / 0.000 / 11.000 | SATURATION |
+| EE02 | JFET | Self | 2.0000 | −2.0000 | 9.0000 | 0.000 / 2.000 / 11.000 | SATURATION |
+| EE03 | JFET | Divider | 4.1270 | −1.1270 | 6.7460 | 3.000 / 4.127 / 10.873 | SATURATION |
+| EE04 | d-MOSFET | Fixed | 12.5000 | 1.0000 | 8.7500 | 1.000 / 0.000 / 8.750 | SATURATION |
+| EE05 | d-MOSFET | Self | 2.0000 | −2.0000 | 11.0000 | 0.000 / 2.000 / 13.000 | SATURATION |
+| EE06 | d-MOSFET | Divider | 11.2660 | 0.7468 | 7.1138 | 3.000 / 2.253 / 9.367 | SATURATION |
+| EE07 | e-MOSFET | Fixed | 4.0000 | 4.0000 | 7.0000 | 4.000 / 0.000 / 7.000 | SATURATION |
+| EE08 | e-MOSFET | Divider | 2.0000 | 4.0000 | 10.0000 | 5.000 / 1.000 / 11.000 | SATURATION |
+| EE09 | e-MOSFET | Drain Feedback | 4.0000 | 4.0000 | 4.0000 | 4.000 / 0.000 / 4.000 | SATURATION |
+
+- **EE01 (เลือกเอง):** `VDD=15, RD=2, VG=−2, IDSS=8, VP=−4` — ใช้ `VG = −2 V`
+  เดียวกับ `VGSQ` ของ EE02 เพื่อเทียบ Fixed กับ Self-Bias
+- **EE05 (เลือกเอง):** `VDD=15, RD=1, RS=1, IDSS=8, VP=−4` — ใช้ `IDSS/VP/RS`
+  ชุดเดียวกับ EE02 แต่ `RD=1 kΩ` ทำให้เห็นผลของ `RD` ต่อ `VD`/`VDS`
+- EE03, EE06, EE08, EE09 มีสมการกำลังสองสองราก — ระบบเลือกรากทางฟิสิกส์
+  (รายละเอียดการคำนวณมือและเหตุผลการปฏิเสธอีกรากอยู่ใน
+  [`docs/lab06_validation.md`](docs/lab06_validation.md))
+
+---
+
+## หลักฐานการใช้งาน Web UI จริง (`outputs/web_*.png`)
+
+ภาพทั้งหมดถ่ายจากหน้าเว็บที่เรียกเซิร์ฟเวอร์จริง (`src.server`) ผ่าน Chrome headless
+
+**EE02 — JFET Self-Bias (ค่าเริ่มต้น)** — Transfer (Shockley) ตัดเส้นไบอัส
+`VGS = −ID·RS` ที่ `(−2 V, 2 mA)` และ Q อยู่บน Drain Load Line ที่ `(9 V, 2 mA)`
+
+![Web UI EE02](outputs/web_ui.png)
+
+**EE06 — d-MOSFET Voltage-Divider** — ใช้ Shockley โดยยอมให้ `VGSQ = +0.747 V`
+กราฟ Transfer/Bias ตัดที่ `(0.747 V, 11.266 mA)` และ Load Line มี Q `(7.114 V, 11.266 mA)`
+
+![Web UI EE06 d-MOSFET](outputs/web_EE06.png)
+
+**EE09 — e-MOSFET Drain-to-Gate Feedback** — Square-law ตัดเส้น Feedback
+`VGS = VDD − ID·RD` ที่ `(4 V, 4 mA)` และได้ `VG = VD = VGSQ = VDSQ = 4 V`, `VS = 0`
+
+![Web UI EE09 e-MOSFET feedback](outputs/web_EE09.png)
+
+**Sensitivity — EE02 เปลี่ยน `RS` 1 → 1.5 kΩ** — เส้นไบอัสแบนลง, Q เลื่อนเป็น
+`IDQ = 1.509 mA, VGSQ = −2.263 V, VDSQ = 9.720 V` ทั้งตัวเลขและกราฟเปลี่ยนตาม Input
+
+![Web UI RS sensitivity](outputs/web_sensitivity_rs.png)
+
+**Cutoff — EE07 ลด `VG` 4 → 1 V (< VT = 2 V)** — `IDQ = 0 mA, VGSQ = 1 V, VDSQ = 15 V`
+สถานะ `CUTOFF` (ไม่ใช้ Shockley กับ e-MOSFET)
+
+![Web UI cutoff](outputs/web_cutoff.png)
+
+**Warning (Operating Region) — EE02 ลด `VDD` 15 → 6 V** — สมการให้ `IDQ = 2 mA`
+แต่ `VDSQ = 0 V < VGS − VP = 2 V` จึงเป็น `WARNING` ไม่รับรองเป็น Q-point ที่ใช้ได้
+
+![Web UI warning](outputs/web_warning.png)
+
+**Warning (Model Limit) — EE01 ตั้ง `VG = +1 V` บน JFET** — `VGS > 0` นอกขอบเขต
+Shockley ของ JFET (Gate junction forward bias) จึงเป็น `WARNING`
+
+![Web UI model limit](outputs/web_model_limit.png)
+
+**Input Invalid — EE01 ตั้ง `VP = +2 V`** — แสดง error และล้าง Q-point/กราฟเดิม
+ไม่แสดงผลค้างจาก Input ก่อนหน้า
+
+![Web UI input invalid](outputs/web_invalid.png)
+
+> ภาพ EE04 (d-MOSFET Fixed, `VGS = +1 V` ผ่านได้) อยู่ใน
+> [`outputs/web_EE04.png`](outputs/web_EE04.png)
+
+---
+
+## ตรวจสมการและข้อจำกัดของแบบจำลอง
+
+```
+JFET / d-MOSFET:  ID = IDSS·(1 − VGS/VP)²,  IDSS > 0, VP = VGS(off) < 0
+                  d-MOSFET ใช้ VGS บวกได้; JFET ต้องมี VP <= VGS <= 0
+e-MOSFET:         ID = K·(VGS − VT)² เมื่อ VGS > VT;  VGS <= VT → Cutoff
+                  (ไม่ใช้ Shockley กับ e-MOSFET)
+
+Fixed:      VGS = VG            (Source grounded)
+Self:       VG ≈ 0,  VGS = −ID·RS
+Divider:    VG = VDD·R2/(R1+R2),  VGS = VG − ID·RS
+Feedback:   VG ≈ VD = VDD − ID·RD  (Source grounded, IG ≈ 0)
+
+Nodes:      VS = ID·RS,  VD = VDD − ID·RD,  VDS = VD − VS = VDD − ID·(RD+RS)
+Saturation: JFET/d-MOSFET  VDS >= VGS − VP
+            e-MOSFET       VDS >= VGS − VT
 ```
 
-ตัวเลือกเพิ่มเติม: `--points 201` (จำนวนจุด), `--csv outputs/curve.csv`
-(บันทึกข้อมูลดิบ)
+สถานะที่ระบบรายงาน:
 
-### 2) Self-Bias Q-point (เคสปกติ)
+| Status | ความหมาย |
+|---|---|
+| `SATURATION` | Q-point ผ่านสมการอุปกรณ์ + สมการไบอัส + เงื่อนไข Saturation (`VDS >= VGS − VP` หรือ `VGS − VT`) — ใช้ได้ |
+| `CUTOFF` | `VGS <= VP` (JFET/d-MOSFET) หรือ `VGS <= VT` (e-MOSFET) → `ID = 0`; รายงานโหนดตามวงจร |
+| `WARNING` | แก้สมการได้แต่ไม่ผ่านเงื่อนไข: `VDS <= 0`, `VDS < VGS − VP/VT` (ohmic/triode), หรือ JFET `VGS > 0` (model limit) — **ไม่รับรอง** |
+| `INPUT_INVALID` | ค่าผิดช่วง/ไม่ใช่ตัวเลข/ขาดค่า เช่น `VP >= 0`, `IDSS <= 0`, `VT <= 0`, `K <= 0`, `RS <= 0` (self/divider), `RD <= 0` (feedback) |
+| `NO_PHYSICAL_ROOT` | physical-root guard: รากไม่อยู่ในช่วงโมเดลหรือไม่สอดคล้องสมการทั้งสอง (ไม่เกิดกับ input ที่ผ่าน validation ใน topology เหล่านี้) |
 
-```bash
-python -m src.main qpoint --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint.png
-```
+Sensitivity, Cutoff/Warning และการเชื่อมโยง ER-01–ER-06 อยู่ใน
+[`docs/lab06_validation.md`](docs/lab06_validation.md)
 
-```text
-N-channel JFET self-bias Q-point (mV, kOhm, V units)
-  VDD = 15 V, RD = 2 kOhm, RS = 1 kOhm
-  IDSS = 8 mA, VP = -4 V
-  IDQ  = 2.0000 mA
-  VGSQ = -2.0000 V
-  VDSQ = 9.0000 V
-  VD   = 11.0000 V, VS = 2.0000 V
-  Check VDS >= VGS - VP : 9.0000 >= 2.0000 V [PASS]
-  STATUS : SATURATION (saturation)
-Plot saved to outputs\qpoint.png
-```
-
-กราฟที่ได้แสดงเส้น Transfer, เส้นไบอัส `VGS = −ID·RS` และจุด Q พร้อมค่า
-`IDQ/VGSQ/VDSQ` ในกล่องข้อความ (ใช้เป็นหลักฐานว่า Q-point คือจุดตัดจริง)
-
-### 3) เคสที่โมเดลใช้ไม่ได้ (ต้องมี Warning)
-
-```bash
-python -m src.main qpoint --vdd 6 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint_warning.png
-```
-
-```text
-  ...
-  VDSQ = 0.0000 V
-  Check VDS >= VGS - VP : 0.0000 >= 2.0000 V [FAIL]
-  STATUS : WARNING (invalid (VDS <= 0))
-  MESSAGE: VDS <= 0 V: the transistor is not biased in saturation.
-           Shockley saturation model not applicable.
-Plot saved to outputs\qpoint_warning.png
-```
-
-Exit code = `2` เมื่อผลไม่ผ่านการตรวจ (ใช้ต่อในสคริปต์/CI ได้)
-
-### 4) รันชุดตรวจ J1–J6
-
-```bash
-python -m src.main validate
-```
-
-```text
-Case   Condition                    Result  Observed
-J1     VGS = 0 V                    PASS    ID = 8.0000 mA (expected 8.0000 mA)
-J2     VGS = VP = -4 V              PASS    ID = 0.0000 mA, region = cutoff
-J3     VGS = -2 V                  PASS    ID = 2.0000 mA (expected 2.0000 mA)
-J4     VDD = 15 V, RD = 2k, RS = 1k PASS   IDQ = 2.0000 mA, ...
-J5     VDD = 6 V (same RD, RS)      PASS    VDSQ = 0.0000 V, STATUS = WARNING
-J6     VP >= 0 and VGS > 0          PASS    VP >= 0: rejected; VGS > 0: rejected
-
-6/6 cases PASS
-```
-
-## กราฟผลลัพธ์ (สร้างจากโค้ดจริงใน `outputs/`)
-
-**Transfer Characteristic** — `ID` (mA) เทียบ `VGS` (V) จาก `VP = −4 V` ถึง `0 V`
-พร้อมจุด `IDSS = 8 mA` และ `VP = −4 V`
-
-![Transfer characteristic](outputs/transfer_curve.png)
-
-**Self-Bias Q-point (เคส J4: VDD = 15 V)** — จุดตัดของเส้น Transfer กับเส้นไบอัส
-`VGS = −ID·RS` ให้ `IDQ = 2 mA`, `VGSQ = −2 V`, `VDSQ = 9 V` (STATUS: SATURATION)
-
-![Self-bias Q-point](outputs/qpoint.png)
-
-**เคส J5 (VDD = 6 V)** — ค่า Q-point ยังคำนวณได้ แต่ `VDSQ = 0 V < VGS − VP = 2 V`
-โปรแกรมจึงทำเครื่องหมายเป็น WARNING ไม่ใช่ Q-point ที่เชื่อถือได้
-
-![Self-bias warning case](outputs/qpoint_warning.png)
+---
 
 ## โครงสร้างโปรเจกต์
 
@@ -133,74 +175,85 @@ jfet-analyzer/
 ├── requirements.txt
 ├── src/
 │   ├── __init__.py
-│   ├── jfet_model.py    # Shockley transfer current + curve samples
-│   ├── self_bias.py     # bisection Q-point + operating-region check
-│   └── main.py          # CLI: transfer / qpoint / validate
+│   ├── cases.py          # EE01–EE09, field metadata, หน่วย/ช่วง/default
+│   ├── fet_solver.py     # solver รวม 3 ตระกูล FET × 4 วิธีไบอัส + region/root checks + graph data
+│   ├── server.py         # HTTP server + JSON API (stdlib)
+│   ├── validate_lab06.py # ชุดตรวจ Lab 06 (coverage, consistency, sensitivity, limits)
+│   ├── jfet_model.py     # (Lab 05) Shockley transfer model
+│   ├── self_bias.py      # (Lab 05) self-bias bisection solver
+│   └── main.py           # (Lab 05) CLI: transfer / qpoint / validate
+├── web/
+│   ├── index.html        # หน้า Web UI
+│   ├── style.css         # responsive styles
+│   └── app.js            # vanilla JS: forms, schematic SVG, charts SVG, API calls
 ├── docs/
-│   ├── ideas.md         # student brainstorm + AI review
-│   ├── design.md        # requirements, contract, architecture
-│   └── validation.md    # hand calculations + J1–J6 results
+│   ├── lab06_validation.md  # Lab 06: coverage, hand calcs, sensitivity, limits, ER mapping
+│   ├── ideas.md             # (Lab 05) brainstorm + AI review
+│   ├── design.md            # (Lab 05) requirements, contract, architecture
+│   └── validation.md        # (Lab 05) hand calculations + J1–J6
 └── outputs/
-    ├── transfer_curve.png     # Transfer characteristic
-    ├── qpoint.png             # Q-point + self-bias load line
-    └── qpoint_warning.png     # เคส VDD = 6 V ที่ต้องเตือน
+    ├── web_ui.png, web_EE04.png, web_EE06.png, web_EE09.png
+    ├── web_sensitivity_rs.png
+    ├── web_cutoff.png, web_warning.png, web_model_limit.png, web_invalid.png
+    └── transfer_curve.png, qpoint.png, qpoint_warning.png   # (Lab 05)
 ```
 
-## สมการที่ใช้
+---
 
+## ส่วนของ Lab 05 ที่ยังคงใช้งานได้
+
+โค้ด Lab 05 (`src/jfet_model.py`, `src/self_bias.py`, `src/main.py`) ยังอยู่ครบ
+และไม่ถูกทำให้เสียหาย — ใช้ `matplotlib` สำหรับกราฟ PNG (ถ้าไม่มีจะ fallback เป็น ASCII)
+
+```bash
+python -m pip install -r requirements.txt   # matplotlib (เฉพาะ Lab 05 plots)
+
+python -m src.main transfer --idss 8 --vp -4 --plot outputs/transfer_curve.png
+python -m src.main qpoint --vdd 15 --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint.png
+python -m src.main qpoint --vdd 6  --rd 2 --rs 1 --idss 8 --vp -4 --plot outputs/qpoint_warning.png
+python -m src.main validate                  # J1–J6: 6/6 cases PASS
 ```
-Transfer (VP <= VGS <= 0):   ID = IDSS · (1 − VGS/VP)²
-Cutoff (VGS <= VP):          ID ≈ 0
 
-Self-bias:  VG ≈ 0, VS = ID·RS, VGS = −ID·RS
-            VD = VDD − ID·RD, VDS = VDD − ID·(RD + RS)
+Lab 05 hand calculations และผลตรวจ J1–J6: [`docs/validation.md`](docs/validation.md)
+และ [`docs/design.md`](docs/design.md)
 
-Physical root:  VP <= VGS <= 0
-Saturation:     VDS >= VGS − VP
-```
+---
 
-`VP` เป็นค่าลบ (`VP = VGS(off) < 0`) ตามที่ใบงานกำหนด
+## คำถามสรุปการเรียนรู้ (Lab 06)
 
-## โมดูลและหน้าที่
+1. **จุดตัด Transfer Characteristic กับ Bias Line ให้ผลอะไร?**
+   ให้ `(VGSQ, IDQ)` ที่สอดคล้องทั้งสมการอุปกรณ์และสมการวงจรพร้อมกัน —
+   เป็นเงื่อนไขจำเป็นของ Q-point แต่ยังต้องตรวจ Operating Region
+   (`VDS >= VGS − VP/VT`, `VDS > 0`, ขอบเขต `VGS`) ก่อนจึงจะเป็น Q-point ที่ใช้ได้จริง
+2. **ทำไม e-MOSFET ต้องคิด VT และ Gate Bias ต่างจาก JFET?**
+   e-MOSFET เป็น enhancement: ไม่มีช่องนำกระแสที่ `VGS = 0` ต้องมี `VGS > VT`
+   และใช้ Square-law `ID = K(VGS − VT)²`; ถ้า `VGS <= VT` เป็น Cutoff (EE07 `VG = 1 V`)
+   ส่วน JFET/d-MOSFET เป็น depletion: นำกระแสที่ `VGS = 0` (`ID = IDSS`) ใช้ Shockley
+   และ JFET ห้าม `VGS > 0` (EE01 warning)
+3. **การเปลี่ยน RS ส่งผลต่อ Bias Line และ Q อย่างไร?**
+   Self-Bias: `VGS = −ID·RS` → `ID = −VGS/RS` มีความชัน `−1/RS`;
+   `RS` เพิ่มขึ้นทำให้เส้นแบนลง (และสำหรับ Divider เส้น `VGS = VG − ID·RS` แบนลงด้วย)
+   จึงตัด Transfer ที่ `ID` ต่ำลงและ `VGS` ลบมากขึ้น (EE02: `IDQ 2.000→1.509 mA`,
+   `VGSQ −2.000→−2.263 V`) ขณะที่ `VDS` เพิ่มขึ้นเพราะแรงดันตกคร่อม `RD` ลดลง
+4. **Feedback Bias กับ Self-Bias ต่างกันอย่างไร?**
+   Self-Bias ป้อนกลับจาก **Source** (`VS = ID·RS`, `VG = 0` → `VGS = −ID·RS`)
+   เหมาะกับ depletion ที่ทำงานช่วง `VGS <= 0`; Drain-to-Gate Feedback ป้อนกลับจาก
+   **Drain** (`VG ≈ VD = VDD − ID·RD`, source grounded → `VGS ≈ VD`)
+   เหมาะกับ e-MOSFET เพราะทำให้ `VGS = VDS > VT` ได้ (EE09: `VGSQ = VDSQ = 4 V`)
+5. **ทำไม Q จากสมการเดียวอาจไม่ใช่ Q ที่ใช้งานได้จริง?**
+   เพราะสมการอาจให้คำตอบคณิตศาสตร์ที่อยู่นอกช่วงที่แบบจำลองใช้ได้ เช่น รากที่ `VGS < VP`
+   (EE03: `ID = 11.873 mA` ให้ `VGS = −8.873 V`), `VDS <= 0` เมื่อ `VDD` ต่ำ
+   (EE02 `VDD = 6 V`: `VDSQ = 0 V`), `VDS < VGS − VP/VT` (ohmic/triode),
+   `VGS > 0` บน JFET, หรือ e-MOSFET ที่ `VGS <= VT` — ระบบจึงต้องตรวจ Region/Physical Root
+   และรายงาน Cutoff/Warning แทนการประกาศผลว่าถูกต้อง
 
-| ไฟล์ | ฟังก์ชัน | รับ | คืน |
-|---|---|---|---|
-| `src/jfet_model.py` | `JfetParams.validate()` | `IDSS`, `VP` | raise `ModelError` ถ้าผิดช่วง |
-| | `transfer_current()` | `VGS`, `JfetParams` | `{vgs_v, id_ma, region, note}` |
-| | `transfer_curve()` | `JfetParams`, จำนวนจุด | list ของจุดบนเส้นโค้ง |
-| `src/self_bias.py` | `solve_qpoint()` | `BiasParams` | Q-point + `status` + `message` |
-| `src/main.py` | `cmd_*()` | CLI arguments | ข้อความ/stdout/ไฟล์ |
-
-## ข้อจำกัดของแบบจำลอง
-
-- เป็นโมเดล DC อุดมคติสำหรับการสอน ไม่ใช่การรับรองอุปกรณ์จริง
-- ใช้ Shockley ได้เฉพาะบริเวณ Saturation; ถ้า `VDS < VGS − VP`
-  โปรแกรมจะรายงาน Warning และไม่ถือว่าค่านั้นเป็น Q-point ที่เชื่อถือได้
-- ไม่รวม Early effect, ความคลาดเคลื่อนของอุปกรณ์, อุณหภูมิ และ AC behavior
-
-## ทบทวนตัวเองก่อนส่ง (Self-check)
-
-1. **ข้อเสนอใดคิดเองก่อนใช้ AI?** — หน่วย mA/kΩ/V, การใช้ `VP` ค่าลบ,
-   การแยก `Transfer` กับ `Self-Bias`, และการเลือก bisection แทนสูตรกำลังสอง
-   (บันทึกใน `docs/ideas.md` หัวข้อ Before AI และ Decision Log)
-2. **ฟังก์ชันใดรับพารามิเตอร์ JFET และคืนอะไร?** — `transfer_current(vgs, JfetParams)`
-   คืน `{vgs_v, id_ma, region, note}`; `solve_qpoint(BiasParams)` คืน Q-point
-   พร้อม `status`/`message`; `transfer_curve(JfetParams, points)` คืนชุดจุดกราฟ
-3. **ทำไมใช้ Shockley ไม่ได้ทุกสภาวะ?** — สมการนี้ใช้เฉพาะบริเวณ
-   Saturation ที่ `VP <= VGS <= 0` และ `VDS >= VGS - VP`; ถ้า `VGS <= VP`
-   เป็น cutoff, ถ้า `VGS > 0` อยู่นอกโมเดลของ Lab นี้, และถ้า `VDS` ต่ำเกิน
-   อุปกรณ์อยู่ใน ohmic ซึ่งสมการไม่อธิบาย (เคส J5)
-4. **รู้ได้อย่างไรว่าเป็น Physical Root?** — รากต้องอยู่ใน `VP <= VGS <= 0`
-   (J4 มีสองราก 2 mA และ 8 mA; ราก 8 mA ให้ `VGS = -8 V` ซึ่งต่ำกว่า `VP`
-   จึงถูกปฏิเสธ) และต้องผ่าน `VDS >= VGS - VP` → ตรวจด้วยมือใน `docs/validation.md`
-   และเห็นเป็นจุดตัดบนกราฟ `outputs/qpoint.png`
-5. **Acceptance Criteria ตรวจจากหลักฐานใด?** — AC-01…AC-03 จาก `validate`
-   และ `docs/validation.md` หัวข้อ 2; AC-04/AC-05 จากตาราง validation
-   และกราฟ `qpoint.png`/`qpoint_warning.png`; AC-06 จากข้อความ error
-   ที่พิมพ์ออกมาทาง stderr
+---
 
 ## เอกสารประกอบ
 
-- [`docs/ideas.md`](docs/ideas.md) — แนวคิดก่อนใช้ AI และผลการ review
-- [`docs/design.md`](docs/design.md) — Requirements, Data Contract, Architecture
-- [`docs/validation.md`](docs/validation.md) — การคำนวณมือและผลทดสอบ J1–J6
+- [`docs/lab06_validation.md`](docs/lab06_validation.md) — Lab 06 coverage EE01–EE09,
+  hand calculations (EE02, EE03, EE06, EE08, EE09), graph/sensitivity/model-limit
+  evidence, ER-01–ER-06 mapping
+- [`docs/design.md`](docs/design.md) — Lab 05 design และ architecture
+- [`docs/validation.md`](docs/validation.md) — Lab 05 J1–J6 validation
+- [`docs/ideas.md`](docs/ideas.md) — Lab 05 brainstorm + AI review
