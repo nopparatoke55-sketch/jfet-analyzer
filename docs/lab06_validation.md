@@ -66,6 +66,15 @@ Nodes:     VS = ID·RS,  VD = VDD − ID·RD,  VDS = VD − VS = VDD − ID·(RD
 Saturation: JFET/d-MOSFET  VDS >= VGS − VP;  e-MOSFET  VDS >= VGS − VT
 ```
 
+### สรุป Equation Consistency (เทียบค่าคำนวณมือกับผลโปรแกรม)
+
+| Case | ตระกูล FET | สมการอุปกรณ์ | IDQ มือ = โปรแกรม [mA] | VGSQ มือ = โปรแกรม [V] | VDSQ มือ = โปรแกรม [V] | ผล |
+|---|---|---|---:|---:|---:|---|
+| EE02 | JFET (Self) | Shockley | 2.0000 = 2.0000 | −2.0000 = −2.0000 | 9.0000 = 9.0000 | PASS |
+| EE06 | d-MOSFET (Divider) | Shockley (VGS บวกได้) | 11.2660 = 11.2660 | 0.7468 = 0.7468 | 7.1138 = 7.1138 | PASS |
+| EE08 | e-MOSFET (Divider) | Square-law | 2.0000 = 2.0000 | 4.0000 = 4.0000 | 10.0000 = 10.0000 | PASS |
+| EE09 | e-MOSFET (Feedback) | Square-law | 4.0000 = 4.0000 | 4.0000 = 4.0000 | 4.0000 = 4.0000 | PASS |
+
 ### 2.1 EE02 — JFET Self-Bias (Shockley)
 
 `VDD=15 V, RD=2 kΩ, RS=1 kΩ, IDSS=8 mA, VP=−4 V` → `VG=0`, `VGS=−ID·RS=−ID`
