@@ -129,8 +129,11 @@ Shockley ของ JFET (Gate junction forward bias) จึงเป็น `WARN
 
 ![Web UI input invalid](outputs/web_invalid.png)
 
-> ภาพ EE04 (d-MOSFET Fixed, `VGS = +1 V` ผ่านได้) อยู่ใน
-> [`outputs/web_EE04.png`](outputs/web_EE04.png)
+> ภาพหลักฐานรายเคสครบทุกกรณี (ถ่ายจาก Web UI จริง): `outputs/web_EE01.png`,
+> `outputs/web_ui.png` (EE02), `outputs/web_EE03.png`, `outputs/web_EE04.png`,
+> `outputs/web_EE05.png`, `outputs/web_EE06.png`, `outputs/web_EE07.png`,
+> `outputs/web_EE08.png`, `outputs/web_EE09.png` — ทุกภาพแสดงทั้ง Transfer × Bias Line
+> และ DC Drain Load Line ที่มีจุด Q ตรงกับตาราง EE01–EE09
 
 ---
 
@@ -192,7 +195,8 @@ jfet-analyzer/
 │   ├── design.md            # (Lab 05) requirements, contract, architecture
 │   └── validation.md        # (Lab 05) hand calculations + J1–J6
 └── outputs/
-    ├── web_ui.png, web_EE04.png, web_EE06.png, web_EE09.png
+    ├── web_ui.png (EE02), web_EE01.png, web_EE03.png, web_EE04.png,
+    │   web_EE05.png, web_EE06.png, web_EE07.png, web_EE08.png, web_EE09.png
     ├── web_sensitivity_rs.png
     ├── web_cutoff.png, web_warning.png, web_model_limit.png, web_invalid.png
     └── transfer_curve.png, qpoint.png, qpoint_warning.png   # (Lab 05)

@@ -217,8 +217,11 @@ EE04: VGS = VG = +1 V (Source grounded); ID = 8×(1 − 1/(−4))² = 8×1.25² 
 ไม่มีการนำ Shockley ไปตัดกับ Drain Load Line บนแกนคนละชนิด (ER-04) — กราฟซ้ายใช้
 `VGS–ID` และกราฟขวาใช้ `VDS–ID` แยกกัน โดย Q มาจากคำตอบเดียวกัน
 
-ภาพหลักฐาน: `outputs/web_ui.png` (EE02), `outputs/web_EE04.png` (EE04 d-MOSFET
-VGS บวก), `outputs/web_EE06.png` (EE06), `outputs/web_EE09.png` (EE09)
+ภาพหลักฐานรายเคส (ครบ EE01–EE09): `outputs/web_EE01.png`,
+`outputs/web_ui.png` (EE02), `outputs/web_EE03.png`, `outputs/web_EE04.png`,
+`outputs/web_EE05.png`, `outputs/web_EE06.png`, `outputs/web_EE07.png`,
+`outputs/web_EE08.png`, `outputs/web_EE09.png`
+ภาพกรณีทดสอบพิเศษ: `outputs/web_sensitivity_rs.png` (EE02, `RS = 1.5 kΩ`)
 
 ---
 
@@ -284,8 +287,13 @@ VGS บวก), `outputs/web_EE06.png` (EE06), `outputs/web_EE09.png` (EE09)
 | `web/index.html`, `web/style.css`, `web/app.js` | Web UI (vanilla HTML/CSS/JS + inline SVG graphs/schematic) |
 | `src/validate_lab06.py` | ชุดตรวจ coverage, equation/graph consistency, sensitivity, model limits |
 | `outputs/web_ui.png` | Web UI EE02 (JFET Self-Bias) พร้อม Q-point และกราฟทั้งสอง |
+| `outputs/web_EE01.png` | Web UI EE01 (JFET Fixed Bias) |
+| `outputs/web_EE03.png` | Web UI EE03 (JFET Voltage-Divider, physical root) |
 | `outputs/web_EE04.png` | Web UI EE04 (d-MOSFET Fixed, VGS=+1 V) |
+| `outputs/web_EE05.png` | Web UI EE05 (d-MOSFET Self-Bias) |
 | `outputs/web_EE06.png` | Web UI EE06 (d-MOSFET Divider) |
+| `outputs/web_EE07.png` | Web UI EE07 (e-MOSFET Fixed) |
+| `outputs/web_EE08.png` | Web UI EE08 (e-MOSFET Divider) |
 | `outputs/web_EE09.png` | Web UI EE09 (e-MOSFET Drain Feedback) |
 | `outputs/web_sensitivity_rs.png` | Web UI EE02 เมื่อเปลี่ยน RS = 1.5 kΩ |
 | `outputs/web_cutoff.png` | Web UI EE07 เมื่อ VG = 1 V (< VT) → CUTOFF |
